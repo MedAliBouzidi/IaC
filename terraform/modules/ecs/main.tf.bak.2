@@ -1,0 +1,243 @@
+locals {
+  name = "${var.project_name}-${var.environment}"
+}
+
+# ==============================================================================
+# Learner Lab IAM Data Sources
+# Learner Lab rules strictly forbid aws_iam_role, aws_iam_policy, and aws_iam_instance_profile.
+# We must consume the pre-existing LabRole for ECS task execution and task roles.
+# ==============================================================================
+
+data "aws_iam_role" "lab" {
+  name = "LabRole"
+}
+
+# --- ECS Cluster ---
+resource "aws_ecs_cluster" "main" {
+  name = "${local.name}-cluster"
+
+  tags = {
+    Name = "${local.name}-ecs-cluster"
+  }
+}
+
+# ==============================================================================
+# ECS Task Definitions (Fargate launch type, awsvpc network mode)
+# Frontend listens on port 3000, Backend listens on port 4000
+# ==============================================================================
+
+resource "aws_ecs_task_definition" "frontend" {
+  family                   = "${local.name}-frontend"
+  network_mode             = "awsvpc"
+  requires_compatibilities = ["FARGATE"]
+  cpu                      = "256"
+  memory                   = "512"
+
+  execution_role_arn = data.aws_iam_role.lab.arn
+  task_role_arn      = data.aws_iam_role.lab.arn
+
+  container_definitions = jsonencode([
+    {
+      name      = "frontend"
+      image     = var.frontend_image
+      essential = true
+      command   = var.frontend_image == "httpd:alpine" ? ["/bin/sh", "-c", "sed -i 's/Listen 80/Listen ${var.frontend_container_port}/' /usr/local/apache2/conf/httpd.conf && httpd-foreground"] : null
+      portMappings = [
+        {
+          containerPort = var.frontend_container_port
+          hostPort      = var.frontend_container_port
+          protocol      = "tcp"
+        }
+      ]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          "awslogs-group"         = var.frontend_log_group_name
+          "awslogs-region"        = var.aws_region
+          "awslogs-stream-prefix" = "frontend"
+        }
+      }
+    }
+  ])
+
+  tags = {
+    Name = "${local.name}-td-frontend"
+  }
+}
+
+resource "aws_ecs_task_definition" "backend" {
+  family                   = "${local.name}-backend"
+  network_mode             = "awsvpc"
+  requires_compatibilities = ["FARGATE"]
+  cpu                      = "256"
+  memory                   = "512"
+
+  execution_role_arn = data.aws_iam_role.lab.arn
+  task_role_arn      = data.aws_iam_role.lab.arn
+
+  container_definitions = jsonencode([
+    {
+      name      = "backend"
+      image     = var.backend_image
+      essential = true
+      command   = var.backend_image == "httpd:alpine" ? ["/bin/sh", "-c", "sed -i 's/Listen 80/Listen ${var.backend_container_port}/' /usr/local/apache2/conf/httpd.conf && mkdir -p /usr/local/apache2/htdocs/api/v1 && echo '{\"status\":\"UP\"}' > /usr/local/apache2/htdocs/api/v1/health && httpd-foreground"] : null
+      portMappings = [
+        {
+          containerPort = var.backend_container_port
+          hostPort      = var.backend_container_port
+          protocol      = "tcp"
+        }
+      ]
+      environment = [
+        {
+          name  = "PORT"
+          value = tostring(var.backend_container_port)
+        },
+        {
+          name  = "NODE_ENV"
+          value = "production"
+        },
+        {
+          name  = "AWS_REGION"
+          value = var.aws_region
+        }
+      ]
+      secrets = [
+        {
+          name      = "DATABASE_USER"
+          valueFrom = var.db_ssm_parameter_arns["username"]
+        },
+        {
+          name      = "DATABASE_PASSWORD"
+          valueFrom = var.db_ssm_parameter_arns["password"]
+        },
+        {
+          name      = "DATABASE_HOST"
+          valueFrom = var.db_ssm_parameter_arns["host"]
+        },
+        {
+          name      = "DATABASE_PORT"
+          valueFrom = var.db_ssm_parameter_arns["port"]
+        },
+        {
+          name      = "DATABASE_NAME"
+          valueFrom = var.db_ssm_parameter_arns["name"]
+        },
+        {
+          name      = "DB_USERNAME"
+          valueFrom = var.db_ssm_parameter_arns["username"]
+        },
+        {
+          name      = "DB_PASSWORD"
+          valueFrom = var.db_ssm_parameter_arns["password"]
+        },
+        {
+          name      = "DB_HOST"
+          valueFrom = var.db_ssm_parameter_arns["host"]
+        },
+        {
+          name      = "DB_PORT"
+          valueFrom = var.db_ssm_parameter_arns["port"]
+        },
+        {
+          name      = "DB_NAME"
+          valueFrom = var.db_ssm_parameter_arns["name"]
+        }
+      ]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          "awslogs-group"         = var.backend_log_group_name
+          "awslogs-region"        = var.aws_region
+          "awslogs-stream-prefix" = "backend"
+        }
+      }
+    }
+  ])
+
+  tags = {
+    Name = "${local.name}-td-backend"
+  }
+}
+
+# ==============================================================================
+# ECS Services (Fargate launch type, Attached to ALB target groups)
+# ==============================================================================
+
+resource "aws_ecs_service" "frontend" {
+  name            = "${local.name}-frontend-service"
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.frontend.arn
+  desired_count   = 2
+  launch_type     = "FARGATE"
+
+  # Zero-downtime rolling update supported smoothly on Fargate
+  deployment_minimum_healthy_percent = 100
+  deployment_maximum_percent         = 200
+  health_check_grace_period_seconds  = 60
+  force_new_deployment               = true
+
+  network_configuration {
+    subnets          = var.app_subnet_ids
+    security_groups  = [var.frontend_security_group_id]
+    assign_public_ip = false
+  }
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  load_balancer {
+    target_group_arn = var.frontend_target_group_arn
+    container_name   = "frontend"
+    container_port   = var.frontend_container_port
+  }
+
+  tags = {
+    Name = "${local.name}-ecs-service-frontend"
+  }
+
+  depends_on = [
+    var.alb_listener_rule_dependency
+  ]
+}
+
+resource "aws_ecs_service" "backend" {
+  name            = "${local.name}-backend-service"
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.backend.arn
+  desired_count   = 2
+  launch_type     = "FARGATE"
+
+  # Zero-downtime rolling update supported smoothly on Fargate
+  deployment_minimum_healthy_percent = 100
+  deployment_maximum_percent         = 200
+  health_check_grace_period_seconds  = 60
+  force_new_deployment               = true
+
+  network_configuration {
+    subnets          = var.app_subnet_ids
+    security_groups  = [var.backend_security_group_id]
+    assign_public_ip = false
+  }
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  load_balancer {
+    target_group_arn = var.backend_target_group_arn
+    container_name   = "backend"
+    container_port   = var.backend_container_port
+  }
+
+  tags = {
+    Name = "${local.name}-ecs-service-backend"
+  }
+
+  depends_on = [
+    var.alb_listener_rule_dependency
+  ]
+}
