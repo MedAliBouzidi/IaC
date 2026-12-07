@@ -1,8 +1,3 @@
-output "cloudfront_domain_name" {
-  description = "CloudFront distribution domain name for application and media access"
-  value       = module.cdn.cloudfront_domain_name
-}
-
 output "alb_dns_name" {
   description = "Application Load Balancer DNS name"
   value       = module.alb.alb_dns_name

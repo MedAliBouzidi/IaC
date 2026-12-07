@@ -17,6 +17,7 @@ The infrastructure is split into 9 modular components wired through the `environ
 - **[cdn](modules/cdn/README.md)**: CloudFront distribution fronting ALB and S3 Media with hardcoded managed cache policies.
 - **[monitoring](modules/monitoring/README.md)**: CloudWatch log groups, SNS topics (ops-alerts, app-events), metric alarms.
 - **[ecs](modules/ecs/README.md)**: ECS Cluster, EC2 ASG (2x `t3.medium`), bridge network task definitions, ECS services.
+- **[route53](modules/route53/README.md)**: Route 53 Hosted Zone and `A` alias records pointing to the ALB.
 
 ```
 terraform/
@@ -37,7 +38,8 @@ terraform/
     ├── alb/README.md               # Dedicated alb module docs
     ├── cdn/README.md               # Dedicated cdn module docs
     ├── monitoring/README.md        # Dedicated monitoring module docs
-    └── ecs/README.md               # Dedicated ecs module docs
+    ├── ecs/README.md               # Dedicated ecs module docs
+    └── route53/README.md           # Dedicated route53 module docs
 ```
 
 ---
@@ -88,6 +90,9 @@ Because AWS Learner Lab accounts operate under strict Service Control Policies (
 | `media_public_read` | `bool` | `true` | Allows public read on `/media/*` bucket prefix |
 | `frontend_image` | `string` | `"httpd:alpine"`| Initial frontend image placeholder |
 | `backend_image` | `string` | `"httpd:alpine"`| Initial backend image placeholder |
+| `domain_name` | `string` | `"fixmycity.example.com"` | Root domain name for Route 53 DNS records |
+| `route53_create_zone` | `bool` | `true` | Create a new Route 53 hosted zone (or use `route53_existing_zone_id`) |
+| `route53_existing_zone_id` | `string` | `""` | Existing Route 53 hosted zone ID when `route53_create_zone = false` |
 
 ---
 

@@ -64,10 +64,10 @@ resource "aws_cloudwatch_metric_alarm" "rds_high_cpu" {
   evaluation_periods  = 2
   metric_name         = "CPUUtilization"
   namespace           = "AWS/RDS"
-  period              = 300
+  period              = 60
   statistic           = "Average"
-  threshold           = 80
-  alarm_description   = "Triggers when RDS MySQL instance CPU utilization exceeds 80% over 10 minutes"
+  threshold           = 50
+  alarm_description   = "Triggers when RDS MySQL instance CPU utilization exceeds 50% over 60 seconds"
   alarm_actions       = [aws_sns_topic.ops_alerts.arn]
 
   dimensions = {
@@ -86,10 +86,10 @@ resource "aws_cloudwatch_metric_alarm" "alb_high_5xx" {
   evaluation_periods  = 1
   metric_name         = "HTTPCode_ELB_5XX_Count"
   namespace           = "AWS/ApplicationELB"
-  period              = 300
+  period              = 60
   statistic           = "Sum"
   threshold           = 10
-  alarm_description   = "Triggers when ALB generates more than 10 5XX server errors in a 5-minute period"
+  alarm_description   = "Triggers when ALB generates more than 10 5XX server errors in a 60 second period"
   alarm_actions       = [aws_sns_topic.ops_alerts.arn]
 
   dimensions = {
