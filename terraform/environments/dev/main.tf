@@ -101,3 +101,11 @@ module "ecs" {
   app_events_topic_arn         = module.monitoring.app_events_topic_arn
   alb_listener_rule_dependency = module.alb.backend_listener_rule_arn
 }
+
+module "notifications" {
+  source            = "../../modules/notifications"
+  project_name      = var.project_name
+  vapid_public_key  = var.vapid_public_key
+  vapid_private_key = var.vapid_private_key
+  environment       = var.environment
+}

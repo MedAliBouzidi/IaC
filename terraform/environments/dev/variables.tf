@@ -96,3 +96,17 @@ variable "backend_health_check_path" {
   type        = string
   default     = "/api/v1/health"
 }
+
+variable "vapid_public_key" {
+  description = "Web Push VAPID public key (injected into SSM and ECS tasks; provide via tfvars or TF_VAR_vapid_public_key)"
+  type        = string
+  sensitive   = true
+  default     = "BDSUb28HixNc2XZLk-ueM9ajULX9tKa2P3PycNqZoEQUnk8d-z88ZOxg7LJ4PrP5WQXymxNMdquaExaNKjA-D34"
+}
+
+variable "vapid_private_key" {
+  description = "Web Push VAPID private key (stored as SSM SecureString and injected into backend ECS task; provide via tfvars or TF_VAR_vapid_private_key)"
+  type        = string
+  sensitive   = true
+  default     = "6eoLsdGAcXCmHw8Hp7myHYFB7fh9D797uJjmVovXh8E"
+}

@@ -12,6 +12,7 @@ resource "aws_lb" "main" {
   load_balancer_type = "application"
   security_groups    = [var.alb_security_group_id]
   subnets            = var.public_subnet_ids
+  idle_timeout       = var.idle_timeout
 
   access_logs {
     bucket  = var.archives_bucket_name

@@ -63,6 +63,7 @@ HTTP Request (Port 80)
 | `frontend_health_check_path` | `string` | `"/"` | no | Health check path for frontend |
 | `backend_health_check_path` | `string` | `"/"` | no | Health check path for backend |
 | `target_type` | `string` | `"ip"` | no | Target type for target groups (`ip` for Fargate, `instance` for EC2) |
+| `idle_timeout` | `number` | `120` | no | Connection idle timeout in seconds (kept >25s for SSE `/api/v1/notifications/stream`) |
 
 ## Outputs
 

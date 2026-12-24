@@ -51,3 +51,9 @@ variable "target_type" {
   type        = string
   default     = "instance"
 }
+
+variable "idle_timeout" {
+  description = "ALB connection idle timeout in seconds (must exceed 25s SSE heartbeat for /api/v1/notifications/stream)"
+  type        = number
+  default     = 120
+}
