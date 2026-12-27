@@ -1,5 +1,27 @@
+data "external" "ecr_latest" {
+  for_each = {
+    frontend = var.ecr_frontend_repository_name
+    backend  = var.ecr_backend_repository_name
+  }
+
+  program = ["bash", "-c", <<-EOT
+    if aws ecr describe-images --region ${var.aws_region} --repository-name ${each.value} --image-ids imageTag=latest >/dev/null 2>&1; then
+      echo '{"exists":"true"}'
+    else
+      echo '{"exists":"false"}'
+    fi
+  EOT
+  ]
+}
+
 locals {
   name = "${var.project_name}-${var.environment}"
+
+  frontend_has_image = data.external.ecr_latest["frontend"].result.exists == "true"
+  backend_has_image  = data.external.ecr_latest["backend"].result.exists == "true"
+
+  frontend_image = local.frontend_has_image ? "${var.ecr_frontend_repository_name}:latest" : var.frontend_image
+  backend_image  = local.backend_has_image ? "${var.ecr_backend_repository_name}:latest" : var.backend_image
 }
 
 # ==============================================================================
@@ -284,9 +306,9 @@ resource "aws_ecs_service" "frontend" {
   launch_type     = "EC2"
 
   # Sequential in-place task replacement without port conflicts
-  deployment_minimum_healthy_percent = 50
-  deployment_maximum_percent         = 100
-  health_check_grace_period_seconds  = 120
+  deployment_minimum_healthy_percent = 100
+  deployment_maximum_percent         = 200
+  health_check_grace_period_seconds  = 35
   force_new_deployment               = true
 
   # Spread 1 task per EC2 instance across Availability Zones
@@ -319,6 +341,10 @@ resource "aws_ecs_service" "frontend" {
     var.alb_listener_rule_dependency,
     aws_autoscaling_group.ecs
   ]
+
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
 }
 
 resource "aws_ecs_service" "backend" {
@@ -329,9 +355,9 @@ resource "aws_ecs_service" "backend" {
   launch_type     = "EC2"
 
   # Sequential in-place task replacement without port conflicts
-  deployment_minimum_healthy_percent = 50
-  deployment_maximum_percent         = 100
-  health_check_grace_period_seconds  = 120
+  deployment_minimum_healthy_percent = 100
+  deployment_maximum_percent         = 200
+  health_check_grace_period_seconds  = 35
   force_new_deployment               = true
 
   # Spread 1 task per EC2 instance across Availability Zones
@@ -364,4 +390,8 @@ resource "aws_ecs_service" "backend" {
     var.alb_listener_rule_dependency,
     aws_autoscaling_group.ecs
   ]
+
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
 }

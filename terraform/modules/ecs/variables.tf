@@ -28,6 +28,16 @@ variable "app_subnet_ids" {
 #   type        = string
 # }
 
+variable "ecr_frontend_repository_name" {
+  description = "The name of the frontend ECR repository"
+  type        = string
+}
+
+variable "ecr_backend_repository_name" {
+  description = "The name of the backend ECR repository"
+  type        = string
+}
+
 variable "ecs_security_group_id" {
   description = "Security group ID for ecs instance"
   type        = string

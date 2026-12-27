@@ -34,7 +34,7 @@ resource "aws_lb_target_group" "frontend" {
   protocol             = "HTTP"
   vpc_id               = var.vpc_id
   target_type          = var.target_type
-  deregistration_delay = 90
+  deregistration_delay = 35
 
   health_check {
     enabled             = true
@@ -60,7 +60,7 @@ resource "aws_lb_target_group" "backend" {
   protocol             = "HTTP"
   vpc_id               = var.vpc_id
   target_type          = var.target_type
-  deregistration_delay = 90
+  deregistration_delay = 35
 
   health_check {
     enabled             = true

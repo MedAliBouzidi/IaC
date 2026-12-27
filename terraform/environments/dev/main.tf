@@ -91,6 +91,8 @@ module "ecs" {
   ecs_security_group_id        = module.security.ecs_security_group_id
   frontend_target_group_arn    = module.alb.frontend_target_group_arn
   backend_target_group_arn     = module.alb.backend_target_group_arn
+  ecr_frontend_repository_name = module.ecr.ecr_frontend_repository_name
+  ecr_backend_repository_name  = module.ecr.ecr_backend_repository_name
   frontend_image               = var.frontend_image
   backend_image                = var.backend_image
   db_ssm_parameter_arns        = module.database.ssm_parameter_arns
